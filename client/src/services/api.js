@@ -28,7 +28,9 @@ export class ApiError extends Error {
 
 const api = axios.create({
   baseURL,
-  timeout: 15000,
+  // The API host sleeps when idle and can take close to a minute to answer the
+  // first request, so a shorter limit would fail while it is still waking.
+  timeout: 60000,
   // Required later for httpOnly refresh-token cookies.
   withCredentials: true,
   headers: {

@@ -477,12 +477,29 @@ __authValue.current = {
   refreshUser: async () => {},
 };
 
-// Neither shell may render while the session is unknown, or a refresh would
-// flash the public navbar at a signed-in user (and the app sidebar at a guest).
-for (const url of ["/", "/discussions", "/categories", "/dashboard"]) {
+// A visitor must see the public page at once instead of waiting for /auth/me.
+// Signed-in-only routes still wait, because they cannot render without a user.
+for (const url of ["/", "/discussions", "/categories"]) {
   const html = renderAt(url);
-  check(`loading ${url} renders no public footer`, html.includes("<footer"), false);
-  check(`loading ${url} renders no app sidebar`, html.includes("<aside"), false);
+  check(`loading visitor ${url} renders the public footer`, html.includes("<footer"), true);
+  check(`loading visitor ${url} renders no app sidebar`, html.includes("<aside"), false);
+}
+
+// A browser that was signed in last time gets neither shell until the session is
+// known, or a refresh would flash the public navbar at a signed-in user.
+const visitorAuth = __authValue.current;
+
+for (const [label, expectsSession, urls] of [
+  ["visitor", false, ["/dashboard"]],
+  ["returning member", true, ["/", "/discussions", "/categories", "/dashboard"]],
+]) {
+  __authValue.current = { ...visitorAuth, expectsSession };
+
+  for (const url of urls) {
+    const html = renderAt(url);
+    check(`loading ${label} ${url} renders no public footer`, html.includes("<footer"), false);
+    check(`loading ${label} ${url} renders no app sidebar`, html.includes("<aside"), false);
+  }
 }
 
 console.log(`\n${failures === 0 ? "ALL SHELL CHECKS PASSED" : `${failures} SHELL CHECK(S) FAILED`}`);

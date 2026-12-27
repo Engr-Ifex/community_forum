@@ -13,6 +13,30 @@ import * as authService from "../services/auth";
 const AuthContext = createContext();
 
 /**
+ * Remembers only that this browser was signed in last time, so the first paint
+ * can choose the right chrome while `/auth/me` is still in flight. It never
+ * grants access: `user` still comes from the API alone.
+ */
+const SESSION_HINT_KEY = "chatterbox:had-session";
+
+const readSessionHint = () => {
+  try {
+    return localStorage.getItem(SESSION_HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+const writeSessionHint = (hasSession) => {
+  try {
+    if (hasSession) localStorage.setItem(SESSION_HINT_KEY, "1");
+    else localStorage.removeItem(SESSION_HINT_KEY);
+  } catch {
+    // Storage can be blocked. The hint is optional, so carry on without it.
+  }
+};
+
+/**
  * Authentication state.
  *
  * The JWT lives in an httpOnly `accessToken` cookie, so JavaScript cannot (and
@@ -29,6 +53,7 @@ const AuthContext = createContext();
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [expectsSession] = useState(readSessionHint);
 
   // React 18/19 StrictMode runs effects twice in development. Without this
   // guard, the mount-time /auth/me fires twice and the second response can win
@@ -44,8 +69,17 @@ export const AuthProvider = ({ children }) => {
 
     const request = authService
       .getCurrentUser()
-      .then((response) => response.data?.user ?? null)
-      .catch(() => null)
+      .then((response) => {
+        const currentUser = response.data?.user ?? null;
+        writeSessionHint(!!currentUser);
+        return currentUser;
+      })
+      .catch((error) => {
+        // Only a real "not signed in" clears the hint; a network failure says
+        // nothing about the session.
+        if (error?.status === 401) writeSessionHint(false);
+        return null;
+      })
       .then((resolvedUser) => {
         setUser(resolvedUser);
         return resolvedUser;
@@ -77,6 +111,7 @@ export const AuthProvider = ({ children }) => {
     const loggedInUser = response.data?.user ?? null;
 
     setUser(loggedInUser);
+    writeSessionHint(!!loggedInUser);
 
     return loggedInUser;
   }, []);
@@ -106,6 +141,7 @@ export const AuthProvider = ({ children }) => {
       // Clear local state even if the request fails, so the UI can never get
       // stuck showing a session the user asked to end.
       setUser(null);
+      writeSessionHint(false);
     }
   }, []);
 
@@ -117,13 +153,14 @@ export const AuthProvider = ({ children }) => {
       user,
       isAuthenticated: !!user,
       loading,
+      expectsSession,
       role: user?.role ?? null,
       login,
       register,
       logout,
       refreshUser,
     }),
-    [user, loading, login, register, logout, refreshUser],
+    [user, loading, expectsSession, login, register, logout, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -20,14 +20,15 @@ import PublicShell from "./PublicShell";
  * `fullBleed` skips the centred wrapper for the landing page, which manages its
  * own width in either shell.
  *
- * While `loading` is true only a spinner renders. Picking a shell earlier would
- * flash the wrong chrome, and the app branch would build a sidebar from a
- * session that has not arrived yet.
+ * While `loading` is true, visitors get the public page straight away: the API
+ * host can take up to a minute to wake, and these pages are readable without a
+ * session. Only a browser that was signed in last time (`expectsSession`) waits
+ * on the loader, so a returning member does not see the public navbar flash.
  */
 const SiteShell = ({ children, fullBleed = false }) => {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, expectsSession } = useAuth();
 
-  if (loading) {
+  if (loading && expectsSession) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 text-slate-800">
         <Loader />

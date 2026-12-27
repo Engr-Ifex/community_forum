@@ -14,7 +14,7 @@ const SparkIcon = icons.spark;
  * a solid backing, which keeps contrast readable regardless of the wash behind.
  */
 const Hero = () => {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, expectsSession } = useAuth();
 
   return (
     <section className="relative isolate overflow-hidden bg-white">
@@ -58,7 +58,7 @@ const Hero = () => {
           </p>
 
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            {loading ? (
+            {loading && expectsSession ? (
               <span className="h-12 w-56" aria-hidden="true" />
             ) : (
               <>
