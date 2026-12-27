@@ -25,7 +25,7 @@ The project is split into two independent applications:
 7. [Installation](#7-installation)
 8. [Environment variables](#8-environment-variables)
 9. [Running locally](#9-running-locally)
-10. [Development test accounts](#10-development-test-accounts)
+10. [Admin and moderator accounts](#10-admin-and-moderator-accounts)
 11. [Available scripts](#11-available-scripts)
 12. [API overview](#12-api-overview)
 13. [Authentication & roles](#13-authentication--roles)
@@ -198,7 +198,6 @@ community_forum/
 │  │  ├─ validators/           # Zod schemas
 │  │  ├─ app.js                # Express wiring
 │  │  └─ server.js             # process entry point
-│  ├─ scripts/                 # seed.js (dev-only test accounts)
 │  ├─ .env.example
 │  └─ package.json
 ├─ docs/
@@ -336,79 +335,14 @@ Open <http://localhost:5173>. The API root responds at
 
 Public registration always creates a **`user`** account — there is no way to
 self-register as a moderator or an admin, by design. To exercise the moderator
-and admin views, use the development seed script in
-[section 10](#10-development-test-accounts).
+and admin views, change an account's role as described in
+[section 10](#10-admin-and-moderator-accounts).
 
-## 10. Development test accounts
+## 10. Admin and moderator accounts
 
-> ⚠️ **DEVELOPMENT / TESTING ONLY.** These accounts and their passwords exist
-> purely so the role-based UI can be exercised locally. They must **never** be
-> created or used on a deployed/production environment. The seed script refuses
-> to run when `NODE_ENV=production`, and the credentials below are never
-> referenced anywhere in the frontend bundle.
-
-The repository ships one seed script, `server/scripts/seed.js`, which provisions
-a ready-made admin and moderator so you can test role-gated navigation without
-hand-editing the database.
-
-| Role        | Email                    | Password         |
-| ----------- | ------------------------ | ---------------- |
-| `admin`     | `admin@example.com`      | `Admin123!`      |
-| `moderator` | `moderator@example.com`  | `Moderator123!`  |
-
-A normal `user` account is not seeded — register one at `/register` (this also
-lets you confirm that public registration cannot escalate its own role).
-
-**Run it** (with MongoDB reachable, from the repository root):
-
-```bash
-cd server
-npm run seed
-```
-
-The script:
-
-- Reads the **existing** `MONGODB_URI` from `server/.env` — it does not define
-  its own connection.
-- **Refuses to run in production** (`NODE_ENV=production` → exits non-zero
-  before touching the database).
-- Is **idempotent**: if an account already exists it is *repaired* (role
-  corrected, reactivated, password re-hashed) instead of duplicated, and the run
-  reports `EXISTS` for it.
-- Hashes passwords with the **same** `bcrypt` cost the app uses, so the seeded
-  accounts log in through the normal `/auth/login` endpoint.
-- Creates users through the real `User` model (same validation, same defaults).
-- **Never prints a password**, and never prints a password hash.
-
-Expected output on a first run (the database name is whatever your `MONGODB_URI`
-points at):
-
-```
-Connected to "community_forum".
-
-Development role-testing accounts
----------------------------------
-CREATED  admin      admin@example.com          new account
-CREATED  moderator  moderator@example.com      new account
-
-Passwords are NOT printed. See docs/DEPLOYMENT.md → "Development test accounts".
-DEVELOPMENT / TESTING ONLY - never use these in production.
-```
-
-On a second run the same rows read `EXISTS` with *"unchanged (password left
-as-is)"* — the accounts are repaired in place, never duplicated.
-
-```bash
-# In production the script must refuse — this exits 1 without connecting:
-NODE_ENV=production npm run seed
-# → Refusing to run: NODE_ENV=production.
-```
-
-### Creating a real admin without the seed
-
-If you only need a one-off admin (for example in a deployed staging database),
-register a normal account through `/register` and flip the role directly in
-MongoDB. This is deliberately manual — there is no "make me an admin" endpoint.
+There are no default accounts. Register a normal account through `/register`,
+then change its role directly in MongoDB. This is deliberately manual: there is
+no "make me an admin" endpoint.
 
 ```js
 // mongosh
@@ -429,7 +363,6 @@ Then log out and back in — the role is read from the database on
 | `npm run dev` | `nodemon src/server.js`     | Start with auto-reload.              |
 | `npm start`   | `node src/server.js`        | Start without reload.                |
 | `npm test`    | `node --test tests/**/*.test.js` | Run the Node test runner.       |
-| `npm run seed`| `node scripts/seed.js`      | **Dev only.** Create/repair the admin & moderator test accounts (see section 10). Refuses to run in production. |
 
 **Frontend** (`cd client`)
 
@@ -719,9 +652,6 @@ the local session.
   dev server can mask.
 - **API tests:** `cd server && npm test` runs the Node test runner over
   `server/tests/**/*.test.js` (if present).
-- **Seed check:** `cd server && npm run seed` — running it twice in a row should
-  report `EXISTS` the second time (idempotency), and
-  `NODE_ENV=production npm run seed` should refuse and exit non-zero.
 
 **Manual smoke test.** With the API and Mongo running, walk the three roles in
 order. The important checks are the *negative* ones — what a role must **not**
@@ -732,7 +662,7 @@ Public/guest:
 - Home, Discussions, Categories all load; `/discussions/:id` opens a thread.
 - `/dashboard` and `/profile` redirect to `/login` (no protected content flashes).
 
-User (`register` a fresh account, or the seeded one is not needed):
+User (`register` a fresh account):
 
 - Register → lands on `/dashboard`; the sidebar shows Dashboard, Discussions,
   Categories, My Discussions, Profile — **no** Moderation, **no** Admin.
@@ -742,14 +672,14 @@ User (`register` a fresh account, or the seeded one is not needed):
 - Going to `/moderation` or `/admin` bounces back to `/` (and the API returns
   `403` if called directly).
 
-Moderator (`moderator@example.com`):
+Moderator (an account with the `moderator` role):
 
 - Sidebar now includes **Moderation** but still **not** Admin.
 - `/moderation` lists the report queue; dismiss/resolve a report; lock/remove a
   thread or reply.
 - `/admin` still bounces to `/` (API returns `403`).
 
-Admin (`admin@example.com`):
+Admin (an account with the `admin` role):
 
 - Sidebar includes **Moderation** and **Admin**.
 - `/admin` dashboard shows the live counters; user management (change a role,
@@ -806,7 +736,6 @@ behind **HTTPS**, and `CLIENT_URL` must list the real frontend origin(s).
 | Sidebar shows Admin/Moderation links to a normal user      | The role is being read from somewhere other than `AuthContext` (e.g. a form field or `localStorage`). Read it from `useAuth().role`. |
 | Public navbar appears above the app for a signed-in user   | The route is not wrapped in `SiteShell` (or is inside `PublicShell`). Shared pages must go through `SiteShell` — see section 16. |
 | Clicking Discussions/Categories in the sidebar leaves the app | Same cause: the route is rendering a fixed shell instead of `SiteShell`. |
-| `npm run seed` refuses to run                              | `NODE_ENV=production` is set. The script is deliberately development-only — see section 10.         |
 | Avatar shows the full name instead of initials             | Use `getInitials()` from `client/src/utils/name.js`; never print `user.name` in the navbar.         |
 | Signed-in pages flash the wrong navigation on refresh      | A component is rendering role-specific UI before `AuthContext.loading` resolves to `false`.         |
 

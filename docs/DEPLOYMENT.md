@@ -240,10 +240,6 @@ reported `readyState: 1`, and `/ready` returned `{ "database": "connected" }`.
   resolves to the **`test`** database on this cluster.
 - No migrations. Create the first admin by registering normally, then flipping
   `role: "admin"` on the user document in Atlas.
-- A development-only seed script exists for **local** role testing
-  (`server/scripts/seed.js`, run with `npm run seed`). It refuses to run when
-  `NODE_ENV=production`, so it is inert on a deployed environment — see the
-  "Development test accounts" section below and in the README.
 - Indexes are created by Mongoose on connect. On a fresh database, give the first
   request a moment before load-testing.
 
@@ -252,40 +248,6 @@ Atlas **SRV** records (`querySrv ECONNREFUSED`). Public resolvers
 (`8.8.8.8`, `1.1.1.1`) resolve them fine, and the connection then succeeds.
 This is environmental — it affects `npm start` on this laptop only, and no
 production host. The verification scripts bake in the workaround.
-
----
-
-## 7b. Development test accounts
-
-> ⚠️ **DEVELOPMENT / TESTING ONLY — never run this against a deployed or
-> production database.** The script guards against that itself, but treat the
-> credentials below as local-only. They are never shipped in the frontend bundle
-> and never used by production code.
-
-For local development, `server/scripts/seed.js` provisions a ready-made admin and
-moderator so the role-gated navigation can be exercised without hand-editing
-Atlas:
-
-| Role        | Email                   | Password        |
-| ----------- | ----------------------- | --------------- |
-| `admin`     | `admin@example.com`     | `Admin123!`     |
-| `moderator` | `moderator@example.com` | `Moderator123!` |
-
-```bash
-cd server
-npm run seed
-```
-
-The script reads the **existing** `MONGODB_URI`, hashes passwords with the same
-bcrypt cost the app uses, creates users through the real `User` model, is
-**idempotent** (a second run reports `EXISTS` rather than duplicating), never
-prints a password, and **exits non-zero if `NODE_ENV=production`** before
-touching the database. A normal `user` account is not seeded — register one at
-`/register`, which also demonstrates that public registration cannot escalate
-its own role.
-
-On a production host these accounts should not exist at all. If you need an
-admin there, use the manual `mongosh` path above.
 
 ---
 
@@ -315,4 +277,4 @@ admin there, use the manual `mongosh` path above.
 **Not implemented (out of MVP scope, not defects)**
 
 - Automated tests, CI pipeline, structured logging, and error tracking.
-- A production seed (the only seed script is development-only by design).
+- A seed script. Admin accounts are created by changing a user's role in MongoDB.

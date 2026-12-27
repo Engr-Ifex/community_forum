@@ -20,7 +20,7 @@ import { inverseButtonClass } from "../common/ui";
  * slate-900.
  */
 const FinalCta = () => {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, expectsSession } = useAuth();
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16">
@@ -44,7 +44,7 @@ const FinalCta = () => {
             : "Create an account in under a minute. Pick a topic that matters to you and say the first thing."}
         </p>
 
-        {loading ? (
+        {loading && expectsSession ? (
           <span className="mt-8 block h-12" aria-hidden="true" />
         ) : (
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
