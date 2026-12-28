@@ -76,7 +76,6 @@ server/
 │  ├─ validators/           # Zod schemas, one per resource
 │  ├─ app.js                # Express wiring (no listening) — importable by tests
 │  └─ server.js             # process lifecycle: connect DB, listen, graceful shutdown
-├─ scripts/                 # local helper scripts (e.g. seed-verify.mjs)
 ├─ .env.example
 └─ package.json
 ```

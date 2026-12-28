@@ -44,5 +44,4 @@ ssr-check.tmp.jsx
 
 # Local verification scripts (not part of the MVP deliverable)
 server/scripts/*
-!server/scripts/seed.js
 server/verify-out.txt

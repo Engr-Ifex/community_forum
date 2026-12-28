@@ -32,7 +32,8 @@ const navLinkClass = ({ isActive }) =>
  *   - below `md`: a disclosure panel toggled by the hamburger button.
  */
 const Navbar = () => {
-  const { user, isAuthenticated, loading, logout } = useAuth();
+  const { user, isAuthenticated, loading, expectsSession, logout } =
+    useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -81,9 +82,9 @@ const Navbar = () => {
             </li>
           ))}
 
-          {/* While the session is being restored, reserve the space rather than
+          {/* While a known session is being restored, reserve the space rather than
               flashing the signed-out buttons. */}
-          {loading ? (
+          {loading && expectsSession ? (
             <li className="ml-2 h-9 w-40" aria-hidden="true" />
           ) : isAuthenticated ? (
             <>
@@ -168,7 +169,7 @@ const Navbar = () => {
             ))}
 
             <li className="mt-2 border-t border-slate-200 pt-3">
-              {loading ? (
+              {loading && expectsSession ? (
                 <span className="block px-3 py-2 text-sm text-slate-400">
                   Restoring session...
                 </span>
